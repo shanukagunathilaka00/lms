@@ -1,0 +1,104 @@
+// Prisma schema for Campus LMS
+// Configured for Postgres (Supabase).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// Role is stored as a plain String ("ADMIN" | "TEACHER" | "STUDENT") because
+// SQLite doesn't support Prisma's native enum type. The allowed values are
+// enforced in application code — see src/lib/roles.ts.
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  passwordHash  String
+  role          String   @default("STUDENT")
+  createdAt     DateTime @default(now())
+
+  classesTaught   Class[]        @relation("TeacherClasses")
+  enrollments     Enrollment[]
+  announcements   Announcement[]
+  documents       Document[]
+  links           Link[]
+}
+
+model Class {
+  id          String   @id @default(cuid())
+  name        String
+  code        String   @unique // short join code, e.g. "BIO101-A"
+  subject     String?
+  description String?
+  createdAt   DateTime @default(now())
+
+  teacherId String
+  teacher   User   @relation("TeacherClasses", fields: [teacherId], references: [id], onDelete: Cascade)
+
+  enrollments   Enrollment[]
+  announcements Announcement[]
+  documents     Document[]
+  links         Link[]
+}
+
+model Enrollment {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  studentId String
+  student   User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  classId String
+  class   Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, classId])
+}
+
+model Announcement {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  createdAt DateTime @default(now())
+
+  classId String
+  class   Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model Document {
+  id           String   @id @default(cuid())
+  title        String
+  fileName     String   // stored file name on disk
+  originalName String   // original uploaded file name
+  mimeType     String
+  sizeBytes    Int
+  createdAt    DateTime @default(now())
+
+  classId String
+  class   Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  uploaderId String
+  uploader   User   @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+}
+
+model Link {
+  id        String   @id @default(cuid())
+  title     String
+  url       String
+  note      String?
+  createdAt DateTime @default(now())
+
+  classId String
+  class   Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
